@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  # --- BROKER DE MENSAGENS ---
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+
+  # --- API (FASTAPI) ---
+  api:
+    build: .
+    container_name: auto-shorts-api
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - .:/app
+      - ./models:/app/models
+      - ./output:/app/output
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - USE_NVENC=True
+    depends_on:
+      - redis
+    # Habilitar GPU para a API (se for usar inferência aqui)
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # --- WORKER (CELERY) ---
+  worker:
+    build: .
+    container_name: auto-shorts-worker
+    # Concurrency=1 é vital para não estourar a VRAM
+    command: celery -A app.worker.celery_app worker --loglevel=info --pool=solitary --concurrency=1
+    volumes:
+      - .:/app
+      - ./models:/app/models
+      - ./output:/app/output
+      - ./temp:/app/temp
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - USE_NVENC=True
+    depends_on:
+      - redis
+    # Habilitar GPU para o Worker (Onde a mágica acontece)
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

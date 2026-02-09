@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auto-Shorts AI | Painel de Controle</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .terminal-bg { background-color: #0d1117; }
+        .accent-glow { box-shadow: 0 0 15px rgba(59, 130, 246, 0.5); }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans min-h-screen">
+
+    <div class="container mx-auto px-4 py-8">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-bold text-blue-500 mb-2">
+                <i class="fas fa-brain mr-3"></i>AUTO-SHORTS AI
+            </h1>
+            <p class="text-gray-400">Transforme vídeos longos em cortes virais com inteligência local.</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <div class="lg:col-span-1 space-y-6">
+                <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 accent-glow">
+                    <h2 class="text-xl font-semibold mb-4 border-b border-gray-700 pb-2">Configurações do "Cérebro"</h2>
+                    
+                    <form id="processForm" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-400 mb-1">Link do YouTube</label>
+                            <input type="text" id="videoUrl" placeholder="https://youtube.com/watch?v=..." 
+                                class="w-full bg-gray-900 border border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-400 mb-1">Precisão da Transcrição</label>
+                            <select id="whisperModel" class="w-full bg-gray-900 border border-gray-600 rounded-lg p-2">
+                                <option value="base">Base (Ultra Rápido)</option>
+                                <option value="small">Small (Rápido)</option>
+                                <option value="medium" selected>Medium (Equilibrado)</option>
+                                <option value="large-v2">Large-V2 (Máxima - Lento)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-400 mb-1">Foco do Algoritmo</label>
+                            <select id="cutStrategy" class="w-full bg-gray-900 border border-gray-600 rounded-lg p-2">
+                                <option value="viral">Viralidade (Engajamento)</option>
+                                <option value="educational">Educacional (Explicação)</option>
+                                <option value="funny">Humor (Cortes Rápidos)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-400 mb-1">Estilo das Legendas</label>
+                            <select id="subStyle" class="w-full bg-gray-900 border border-gray-600 rounded-lg p-2">
+                                <option value="karaoke">Karaokê (Hormozi Style)</option>
+                                <option value="classic">Clássico (Branco/Sombra)</option>
+                                <option value="none">Sem Legendas</option>
+                            </select>
+                        </div>
+
+                        <button type="submit" id="btnGenerate" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition duration-300 flex items-center justify-center">
+                            <i class="fas fa-bolt mr-2"></i> INICIAR PROCESSAMENTO
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2 space-y-6">
+                <div class="bg-gray-800 p-6 rounded-xl border border-gray-700">
+                    <div class="flex justify-between mb-2">
+                        <span id="statusText" class="text-blue-400 font-medium">Aguardando comando...</span>
+                        <span id="progressPercent" class="text-gray-400">0%</span>
+                    </div>
+                    <div class="w-full bg-gray-900 rounded-full h-4 overflow-hidden border border-gray-700">
+                        <div id="progressBar" class="bg-blue-600 h-full w-0 transition-all duration-500 shadow-[0_0_10px_#2563eb]"></div>
+                    </div>
+                </div>
+
+                <div class="bg-gray-800 rounded-xl border border-gray-700 flex flex-col h-[400px]">
+                    <div class="bg-gray-700 px-4 py-2 rounded-t-xl flex items-center justify-between">
+                        <span class="text-xs font-mono uppercase tracking-widest text-gray-300">System_Output.log</span>
+                        <div class="flex space-x-2">
+                            <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                            <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
+                            <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                        </div>
+                    </div>
+                    <div id="consoleLog" class="terminal-bg p-4 font-mono text-sm overflow-y-auto flex-grow text-green-400">
+                        <p class="text-gray-500">> Sistema inicializado. Pronto para download...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('processForm');
+        const consoleLog = document.getElementById('consoleLog');
+        const progressBar = document.getElementById('progressBar');
+        const statusText = document.getElementById('statusText');
+        const progressPercent = document.getElementById('progressPercent');
+
+        function addLog(message, type = 'info') {
+            const p = document.createElement('p');
+            const time = new Date().toLocaleTimeString();
+            p.innerHTML = `<span class="text-gray-500">[${time}]</span> <span class="${type === 'error' ? 'text-red-500' : 'text-green-400'}">> ${message}</span>`;
+            consoleLog.appendChild(p);
+            consoleLog.scrollTop = consoleLog.scrollHeight;
+        }
+
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            const url = document.getElementById('videoUrl').value;
+            if(!url) return alert("Insira uma URL!");
+
+            addLog("Iniciando requisição para a API...");
+            
+            try {
+                // AQUI ESTAVA O ERRO: Faltava enviar o subtitle_style
+                const payload = { 
+                    url: url,
+                    model: document.getElementById('whisperModel').value,
+                    strategy: document.getElementById('cutStrategy').value,
+                    subtitle_style: document.getElementById('subStyle').value
+                };
+
+                const response = await fetch('/process', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`Erro do Servidor: ${errorText}`);
+                }
+
+                const data = await response.json();
+                
+                if (!data.job_id) {
+                    throw new Error("API não retornou um ID válido.");
+                }
+
+                const jobId = data.job_id;
+                addLog(`Tarefa registrada com sucesso! ID: ${jobId}`);
+                
+                // Começa a monitorar o status
+                trackStatus(jobId);
+            } catch (err) {
+                addLog(err.message, "error");
+                console.error(err);
+            }
+        };
+
+        async function trackStatus(jobId) {
+            // Limpa qualquer intervalo anterior se houver
+            if (window.activeInterval) clearInterval(window.activeInterval);
+
+            window.activeInterval = setInterval(async () => {
+                try {
+                    const res = await fetch(`/status/${jobId}`);
+                    const data = await res.json();
+
+                    if (data.status === 'PROGRESS') {
+                        const statusMsg = data.meta ? data.meta.status : "Processando...";
+                        statusText.innerText = statusMsg;
+                        
+                        // Evita log repetido
+                        const lastLog = consoleLog.lastElementChild.innerText;
+                        if (!lastLog.includes(statusMsg)) {
+                            addLog(statusMsg);
+                        }
+                        
+                        // Simulação de progresso baseada no passo
+                        if(statusMsg.includes("Baixando")) updateProgress(10);
+                        if(statusMsg.includes("Transcrevendo")) updateProgress(40);
+                        if(statusMsg.includes("Analisando")) updateProgress(60);
+                        if(statusMsg.includes("Renderizando")) updateProgress(80);
+                    }
+
+                    if (data.status === 'SUCCESS') {
+                        clearInterval(window.activeInterval);
+                        updateProgress(100);
+                        statusText.innerText = "Concluído!";
+                        addLog("VÍDEO RENDERIZADO COM SUCESSO!", "info");
+                        addLog(`Arquivo pronto: ${data.result.file}`);
+                    }
+
+                    if (data.status === 'FAILURE') {
+                        clearInterval(window.activeInterval);
+                        addLog(`FALHA CRÍTICA: ${data.meta.error}`, "error");
+                        statusText.innerText = "Erro no Processamento";
+                        progressBar.classList.remove("bg-blue-600");
+                        progressBar.classList.add("bg-red-600");
+                    }
+                } catch (e) {
+                    console.error("Erro no polling:", e);
+                }
+            }, 2000);
+        }
+
+        function updateProgress(val) {
+            progressBar.style.width = `${val}%`;
+            progressPercent.innerText = `${val}%`;
+        }
+    </script>
+</body>
+</html>
